@@ -5,10 +5,11 @@
 ### Changed
 
 - Process page recommended model and CLI `--emotion-model` default follow re-ak-core `DEFAULT_MODEL`,
-  which is now **classical-emotion 2.16.1** (`standard-latest`). Needs re-ak-core 1.7.0; exact release
-  keys remain selectable (including 2.15.0). 2.16.1 runs Neutral power Auto once per recording.
-- Requires re-ak-core 1.7.0 (`re-ak-core>=1.7.0,<1.8`). The Process and About pages list models from
-  `builtin_releases()`, so classical-emotion 2.7.0–2.16.1 appear once that core is installed.
+  which is now **classical-emotion 2.16.3** (`standard-latest`). Exact release keys remain selectable
+  (including 2.16.1 / 2.15.0). 2.16.3 keeps under-gate Anger as `ANGER-LOW` in feature
+  `PredictedLabel` and maps it to 0.5 Anger / 0.5 Neutral in Emotions.
+- The Process and About pages list models from `builtin_releases()`, so classical-emotion 2.7.0–2.16.3
+  appear once a core build that ships 2.16.3 is installed.
 
 ## 2.3.0
 
