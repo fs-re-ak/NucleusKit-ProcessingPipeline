@@ -8,10 +8,11 @@
   classical-emotion 2.16.4, the default model.
 - Process page recommended model and CLI `--emotion-model` default follow re-ak-core `DEFAULT_MODEL`,
   which is now **classical-emotion 2.16.4** (`standard-latest`). Exact release keys remain selectable
-  (including 2.16.3 / 2.16.1 / 2.15.0). 2.16.4 matches 2.16.3 (`ANGER-LOW` mapping) and adds
+  (including 2.17.0 / 2.16.3 / 2.16.1 / 2.15.0). 2.16.4 matches 2.16.3 (`ANGER-LOW` mapping) and adds
   runtime-tunable RMS enable floors (Prime Live Gates UI; NucleusKit Process uses package defaults).
-- The Process and About pages list models from `builtin_releases()`, so classical-emotion 2.7.0–2.16.4
-  appear once a core build that ships 2.16.4 is installed.
+  2.17.0 is calibration-free (no Auto / enable floors); alias is not retargeted.
+- The Process and About pages list models from `builtin_releases()`, so classical-emotion 2.7.0–2.17.0
+  appear once a core build that ships them is installed.
 
 ## 2.3.0
 
