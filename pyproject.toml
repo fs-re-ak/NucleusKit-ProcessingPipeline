@@ -24,7 +24,7 @@ classifiers = [
     "Topic :: Scientific/Engineering :: Medical Science Apps.",
 ]
 dependencies = [
-    "re-ak-core>=1.7.0,<1.8",
+    "re-ak-core>=1.10.0,<1.11",
     "numpy>=2.5",
     "pandas>=2.3",
     "scipy>=1.17,<1.18",
