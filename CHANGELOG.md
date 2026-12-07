@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Added
+
+- Real-time viewer: EEG sample rate choice for the Hermes headset, 250 Hz (default) or 500 Hz (experimental, to
+  test EMG bandwidth). The rate is written to the headset (ADS1299 CONFIG1) on every connection, followed by the
+  start command, so the headset never keeps a rate from an earlier session. Recordings add a
+  `hermes_config_<timestamp>.json` file holding `eegSampleRateHz`. Offline processing still assumes 250 Hz.
+
 ### Changed
 
 - Requires re-ak-core `>=1.10.0,<1.11` (was `>=1.7.0,<1.8`): first release that ships

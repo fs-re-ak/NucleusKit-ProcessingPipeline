@@ -146,3 +146,54 @@ def test_decode_keeps_complete_samples(caplog) -> None:
     caplog.set_level(logging.WARNING)
     samples = HermesBleProxy.decode_eeg_payload(PAYLOAD + b"\x01\x02", 7)
     assert len(samples) == 10 and all(len(s) == 8 for s in samples)
+
+
+# --- EEG sample rate ---------------------------------------------------------------------------------
+
+from nucleuskit_toolkit.hermes.constants import (  # noqa: E402
+    START_STREAMING_COMMAND,
+    set_eeg_rate_command,
+)
+
+
+def test_set_eeg_rate_command_writes_config1() -> None:
+    # 0x02 register access, 0x01 write, 0x01 CONFIG1, value (0x96 = 250 SPS, 0x95 = 500 SPS)
+    assert set_eeg_rate_command(250) == bytes((0x02, 0x01, 0x01, 0x96))
+    assert set_eeg_rate_command(500) == bytes((0x02, 0x01, 0x01, 0x95))
+    assert START_STREAMING_COMMAND == bytes((0x01, 0x01, 0x00, 0x00))
+
+
+def test_unsupported_rate_is_refused() -> None:
+    with pytest.raises(ValueError):
+        set_eeg_rate_command(1000)
+
+
+class _FakeClient:
+    def __init__(self) -> None:
+        self.writes: list[tuple[str, bytes, bool]] = []
+
+    async def start_notify(self, _uuid, _callback) -> None:
+        pass
+
+    async def write_gatt_char(self, uuid, data, response=None) -> None:
+        self.writes.append((uuid, bytes(data), response))
+
+
+@pytest.mark.parametrize("rate_hz", [250, 500])
+def test_connection_sets_the_rate_then_restarts_streaming(rate_hz: int) -> None:
+    import asyncio
+
+    p = HermesBleProxy.__new__(HermesBleProxy)  # no threads, no BLE
+    p.eeg_rate_hz = rate_hz
+    p._set_rate_command = set_eeg_rate_command(rate_hz)
+    p.client = _FakeClient()
+    p.loop = asyncio.new_event_loop()
+    try:
+        p.loop.run_until_complete(p._subscribe_characteristics())
+    finally:
+        p.loop.close()
+
+    assert p.client.writes == [
+        (proxy.EEG_CONFIG_UUID, set_eeg_rate_command(rate_hz), False),
+        (proxy.EEG_CONFIG_UUID, START_STREAMING_COMMAND, False),
+    ]
