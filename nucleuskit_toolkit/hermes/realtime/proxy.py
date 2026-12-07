@@ -47,6 +47,12 @@ from typing import Callable
 
 from bleak import BleakClient
 
+from nucleuskit_toolkit.hermes.constants import (
+    DEFAULT_EEG_RATE_HZ,
+    START_STREAMING_COMMAND,
+    set_eeg_rate_command,
+)
+
 ACC_SENS = 0.061 / 1000   # 0.061 mg/LSB → g
 GYRO_SENS = 8.75 / 1000   # 8.75 mdps/LSB → dps
 MAG_SENS = 0.14 / 1000    # 0.14 mgauss/LSB → gauss
@@ -210,7 +216,11 @@ class HermesBleProxy:
         eeg_callback: EegCallback = None,
         motion_callback: MotionCallback = None,
         status_callback: StatusCallback = None,
+        eeg_rate_hz: int = DEFAULT_EEG_RATE_HZ,
     ) -> None:
+        # Sent on every (re)connection; raises ValueError for a rate the headset does not support.
+        self._set_rate_command = set_eeg_rate_command(eeg_rate_hz)
+        self.eeg_rate_hz = eeg_rate_hz
         self.is_connected = False
         self.client: BleakClient | None = None
         self.mac_address = mac_address
@@ -417,6 +427,13 @@ class HermesBleProxy:
             ),
         )
         _report("[HermesBleProxy] Subscribed to EEG data notifications.")
+
+        # Set the chosen rate, then restart streaming: the headset keeps the last rate it was
+        # given (by this app or another one) until it is switched off. The config characteristic
+        # only accepts write-without-response.
+        await self.client.write_gatt_char(EEG_CONFIG_UUID, self._set_rate_command, response=False)
+        await self.client.write_gatt_char(EEG_CONFIG_UUID, START_STREAMING_COMMAND, response=False)
+        _report(f"[HermesBleProxy] EEG rate set to {self.eeg_rate_hz} Hz.")
 
     async def _unsubscribe_characteristics(self) -> None:
         """Unsubscribe from all characteristics (best-effort; ignores errors)."""
