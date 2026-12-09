@@ -10,7 +10,9 @@
   which is now **classical-emotion 2.17.1** (`standard-latest`). Exact release keys remain selectable
   (including 2.17.0 / 2.16.4 / 2.16.3 / 2.16.1 / 2.15.0). 2.17.1 keeps the 2.17.0 runtime
   (Neutral Auto + tunable RMS floors; under-gate → Neutral) and adds FS004 `ANGER_LOW` windows
-  labeled ANGER.
+  labeled ANGER. With a core build that ships the dual-form package, processing also writes short-form
+  outputs under `features/emotions_short/` (1 s window, 0.5 s hop); `results/Emotions.csv` stays the
+  normal 2 s form. Playback still uses `results/Emotions.csv`.
 - The Process and About pages list models from `builtin_releases()`, so classical-emotion 2.7.0–2.17.1
   appear once a core build that ships them is installed.
 
