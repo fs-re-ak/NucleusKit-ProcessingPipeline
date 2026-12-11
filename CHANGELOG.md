@@ -16,6 +16,11 @@
 - The Process and About pages list models from `builtin_releases()`, so classical-emotion 2.7.0–2.17.1
   appear once a core build that ships them is installed.
 
+### Fixed
+
+- Hermes real-time magnetometer values (`cx`, `cy`, `cz`) use the LIS3MDL ±4 gauss scale (6842 LSB/gauss).
+  They were about 4% low (0.14 mgauss/LSB).
+
 ## 2.3.0
 
 ### Added
