@@ -248,7 +248,7 @@ Options:
 |---|---|
 | `--session DIR` | Process this session folder and exit (no GUI) |
 | `--config JSON` | Extra POV / FFmpeg settings. Applied after JSON files in the current directory and before environment variables ([Optional POV movie conversion](#optional-pov-movie-conversion)) |
-| `--emotion-model NAME` | Emotion model release (default = re-ak-core `DEFAULT_MODEL`, currently `classical-emotion-2.17.1`; `nucleuskit-toolkit --help` lists them). With 2.17.1 dual forms, short outputs land under `features/emotions_short/`; `results/Emotions.csv` stays the normal 2 s form |
+| `--emotion-model NAME` | Emotion model release (default = re-ak-core `DEFAULT_MODEL`, currently `classical-emotion-2.19.0`; `nucleuskit-toolkit --help` lists them). With 2.19.0, `results/Emotions.csv` is intensity (ungated + CDF); dual-form short outputs land under `features/emotions_short/` |
 
 Outputs are written inside the session folder (see [Session layout](#session-layout)). Existing outputs are reused:
 delete a file under `results/` to recompute that step.
