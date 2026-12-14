@@ -49,7 +49,7 @@ from bleak import BleakClient
 
 ACC_SENS = 0.061 / 1000   # 0.061 mg/LSB → g
 GYRO_SENS = 8.75 / 1000   # 8.75 mdps/LSB → dps
-MAG_SENS = 0.14 / 1000    # 0.14 mgauss/LSB → gauss
+MAG_SENS = 1 / 6842       # LIS3MDL at ±4 gauss: 6842 LSB/gauss → gauss
 
 EEG_DATA_UUID   = "9fa480e1-4967-11e5-a151-0002a5d5c51b"
 EEG_CONFIG_UUID = "9fa480e2-4967-11e5-a151-0002a5d5c51b"
