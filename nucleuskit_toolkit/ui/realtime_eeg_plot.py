@@ -54,6 +54,7 @@ class RealtimeEegPlot(QWidget):
         self._nb_channels = nb_channels
         self._sampling_rate = sampling_rate
         self._apply_filter = apply_filter
+        self._filter_band = (lowcut, highcut, order)
         self._ear_r_re_reference = False
         self._ear_r_ch = HermesConstants.CHANNELS["EAR_R"]
         self._nlms_filter: CausalNLMSFilter | None = None
@@ -63,10 +64,7 @@ class RealtimeEegPlot(QWidget):
         self._plot = self._win.addPlot()
         lock_view(self._plot)
 
-        buffer_size = int(sampling_rate * WINDOW_S)
-        self._data_buffers = [np.zeros(buffer_size) for _ in range(nb_channels)]
-        # Seconds before now of each buffer sample (the newest sample is at 0).
-        self._time = (np.arange(buffer_size) - (buffer_size - 1)) / sampling_rate
+        self._init_buffers()
         self._curves = [self._plot.plot(antialias=True) for _ in range(nb_channels)]
         for curve in self._curves:
             curve.setClipToView(True)
@@ -94,13 +92,7 @@ class RealtimeEegPlot(QWidget):
         self._plot.addItem(self._scale_label)
         self.refresh_theme()
 
-        if apply_filter:
-            b, a = _butter_bandpass(lowcut, highcut, fs=sampling_rate, order=order)
-            self._b, self._a = b, a
-            self._filter_states = [lfilter_zi(b, a) * 0 for _ in range(nb_channels)]
-        else:
-            self._b = self._a = None
-            self._filter_states = []
+        self._init_filter()
 
         # Thread-safe accumulation buffer: BLE worker threads write here; the
         # QTimer flushes it on the GUI thread at a fixed display rate (~30 FPS).
@@ -117,6 +109,43 @@ class RealtimeEegPlot(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self._win, stretch=1)
+
+    def _init_buffers(self) -> None:
+        buffer_size = int(self._sampling_rate * WINDOW_S)
+        self._data_buffers = [np.zeros(buffer_size) for _ in range(self._nb_channels)]
+        # Seconds before now of each buffer sample (the newest sample is at 0).
+        self._time = (np.arange(buffer_size) - (buffer_size - 1)) / self._sampling_rate
+
+    def _init_filter(self) -> None:
+        if self._apply_filter:
+            lowcut, highcut, order = self._filter_band
+            b, a = _butter_bandpass(lowcut, highcut, fs=self._sampling_rate, order=order)
+            self._b, self._a = b, a
+            self._filter_states = [lfilter_zi(b, a) * 0 for _ in range(self._nb_channels)]
+        else:
+            self._b = self._a = None
+            self._filter_states = []
+
+    @property
+    def sampling_rate(self) -> float:
+        return self._sampling_rate
+
+    def set_sampling_rate(self, sampling_rate: float) -> None:
+        """Change the EEG rate (GUI thread, before samples at the new rate arrive).
+
+        Rebuilds the 5 s display buffers, the bandpass filter and, when enabled, the NLMS filter,
+        and drops samples still pending at the old rate.
+        """
+        if sampling_rate == self._sampling_rate:
+            return
+        self._sampling_rate = float(sampling_rate)
+        with self._pending_lock:
+            self._pending_batches = []
+        self._init_buffers()
+        self._init_filter()
+        if self._nlms_filter is not None:
+            self.set_nlms_filter(True)
+        self.clear_buffers()
 
     def refresh_theme(self) -> None:
         """Re-apply the plot colours of the current theme."""

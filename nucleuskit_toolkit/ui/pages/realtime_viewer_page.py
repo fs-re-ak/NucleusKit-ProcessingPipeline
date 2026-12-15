@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import csv
+import json
 import os
 import platform
 import sys
@@ -14,6 +15,7 @@ import numpy as np
 from PySide6.QtCore import QObject, QSettings, QStandardPaths, Qt, QThread, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
+    QComboBox,
     QDialog,
     QFrame,
     QHBoxLayout,
@@ -30,6 +32,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from nucleuskit_toolkit.hermes.constants import DEFAULT_EEG_RATE_HZ, EEG_RATE_CONFIG1
 from nucleuskit_toolkit.hermes.realtime.proxy import HermesBleProxy
 from nucleuskit_toolkit.shimmer import ShimmerSerialProxy
 from nucleuskit_toolkit.ui.icons import Spinner
@@ -179,6 +182,7 @@ class RealtimeViewerPage(QWidget):
         self._shimmer_bridge = ShimmerStreamBridge(self)
         self._motion_bridge = MotionStreamBridge(self)
         self._proxy: HermesBleProxy | None = None
+        self._hermes_eeg_rate_hz = DEFAULT_EEG_RATE_HZ
         self._shimmer_proxy: ShimmerSerialProxy | None = None
         self._connecting = False
         self._recording = False
@@ -277,6 +281,22 @@ class RealtimeViewerPage(QWidget):
         self._connect_btn.setEnabled(False)
         self._device_list.itemSelectionChanged.connect(self._update_connect_enabled)
 
+        # EEG rate sent to the headset on connection. 250 Hz is what processing supports;
+        # 500 Hz is for tests only (ai-tools-dev-team decisions/eeg-sample-rate.md).
+        self._eeg_rate_combo = QComboBox()
+        for rate_hz in sorted(EEG_RATE_CONFIG1):
+            label = f"{rate_hz} Hz" if rate_hz == DEFAULT_EEG_RATE_HZ else f"{rate_hz} Hz (experimental)"
+            self._eeg_rate_combo.addItem(label, rate_hz)
+        self._eeg_rate_combo.setToolTip(
+            "EEG sample rate set on the headset when connecting. "
+            "Offline processing assumes 250 Hz: use 500 Hz for tests only."
+        )
+        self._load_eeg_rate()
+        row_rate = QHBoxLayout()
+        row_rate.addWidget(QLabel("EEG sample rate"))
+        row_rate.addWidget(self._eeg_rate_combo)
+        row_rate.addStretch(1)
+
         self._scan_spinner = Spinner(18, current_palette().accent)
         self._scan_spinner.hide()
         self._scan_status = QLabel("Press Scan to look for Hermes headsets nearby.")
@@ -301,6 +321,7 @@ class RealtimeViewerPage(QWidget):
         col.addWidget(title)
         col.addWidget(self._addr_hint)
         col.addWidget(self._device_list, stretch=1)
+        col.addLayout(row_rate)
         col.addLayout(row_btns)
         col.addLayout(row_nav)
 
@@ -477,6 +498,18 @@ class RealtimeViewerPage(QWidget):
         mac = s.value("shimmer/mac", "", type=str)
         if mac:
             self._shimmer_mac_edit.setText(mac)
+
+    def _load_eeg_rate(self) -> None:
+        s = QSettings("NucleusKit", "RealtimeViewer")
+        rate_hz = s.value("hermes/eeg_rate_hz", DEFAULT_EEG_RATE_HZ, type=int)
+        index = self._eeg_rate_combo.findData(rate_hz)
+        if index < 0:
+            index = self._eeg_rate_combo.findData(DEFAULT_EEG_RATE_HZ)
+        self._eeg_rate_combo.setCurrentIndex(index)
+
+    def _save_eeg_rate(self, rate_hz: int) -> None:
+        s = QSettings("NucleusKit", "RealtimeViewer")
+        s.setValue("hermes/eeg_rate_hz", rate_hz)
 
     def _save_shimmer_mac(self, mac: str) -> None:
         s = QSettings("NucleusKit", "RealtimeViewer")
@@ -677,6 +710,12 @@ class RealtimeViewerPage(QWidget):
         self._connecting = True
         self._connect_btn.setEnabled(False)
         self._scan_btn.setEnabled(False)
+        self._eeg_rate_combo.setEnabled(False)
+
+        eeg_rate_hz = int(self._eeg_rate_combo.currentData())
+        self._save_eeg_rate(eeg_rate_hz)
+        self._hermes_eeg_rate_hz = eeg_rate_hz
+        self._eeg_plot.set_sampling_rate(eeg_rate_hz)
 
         def eeg_cb(samples: list) -> None:
             arr = np.asarray(samples, dtype=np.float64)
@@ -705,6 +744,7 @@ class RealtimeViewerPage(QWidget):
             eeg_callback=eeg_cb,
             motion_callback=motion_cb,
             status_callback=_status_cb,
+            eeg_rate_hz=eeg_rate_hz,
         )
 
         self._wait_thread = WaitConnectThread(self._proxy)
@@ -717,6 +757,7 @@ class RealtimeViewerPage(QWidget):
         self._wait_thread = None
         self._connect_btn.setEnabled(len(self._device_list.selectedItems()) > 0)
         self._scan_btn.setEnabled(True)
+        self._eeg_rate_combo.setEnabled(True)
 
     def _on_connect_done(self) -> None:
         self._connecting = False
@@ -888,7 +929,13 @@ class RealtimeViewerPage(QWidget):
             self._motion_writer = csv.writer(self._motion_file)
             self._eeg_writer.writerow(EEG_COLUMNS)
             self._motion_writer.writerow(MOTION_COLUMNS)
-            self._stream_hint.setText(f"Recording to:\n{eeg_path}\n{motion_path}")
+            config_path = os.path.join(folder, f"hermes_config_{ts}.json")
+            with open(config_path, "w", encoding="utf-8") as f:
+                json.dump({"eegSampleRateHz": self._hermes_eeg_rate_hz}, f)
+            hint = f"Recording to:\n{eeg_path}\n{motion_path}\n{config_path}"
+            if self._hermes_eeg_rate_hz != DEFAULT_EEG_RATE_HZ:
+                hint += f"\nEEG at {self._hermes_eeg_rate_hz} Hz: experimental, offline processing assumes 250 Hz"
+            self._stream_hint.setText(hint)
         else:
             shimmer_path = os.path.join(folder, f"rawShimmer_{ts}.csv")
             self._shimmer_file = open(shimmer_path, "w", newline="")
